@@ -259,6 +259,29 @@ fn failing() -> Vec<(&'static str, Vec<u8>, String, Outcome)> {
         &main,
         Outcome::Fail,
     );
+    // A device kind with a key only a PCI device has.
+    add(
+        stage1::DEVICE.id,
+        Parts {
+            contract: good_contract("0.1.0", "hw_device = \"nic\"\n").replace("hw_pci_class = \"00ff00\"\n", ""),
+            ..good()
+        },
+        &main,
+        Outcome::Fail,
+    );
+    // A USB device named beside a device kind.
+    add(
+        stage1::DEVICE.id,
+        Parts {
+            contract: good_contract("0.1.0", "hw_device = \"nic\"\nhw_usb = \"0403:6001\"\n").replace(
+                "hw_pci_class = \"00ff00\"\nhw_pci_bar = 0\nhw_pci_irq = true\nhw_dma = \"8KiB\"\n",
+                "",
+            ),
+            ..good()
+        },
+        &main,
+        Outcome::Fail,
+    );
     add(
         stage1::DMA.id,
         Parts {
@@ -272,6 +295,25 @@ fn failing() -> Vec<(&'static str, Vec<u8>, String, Outcome)> {
         stage1::AUTHORITY.id,
         Parts {
             contract: good_contract("0.1.0", "service_control = true\n"),
+            ..good()
+        },
+        &main,
+        Outcome::Fail,
+    );
+    // Asking to be left out of the IOMMU: the one key whose `false` is the request.
+    add(
+        stage1::AUTHORITY.id,
+        Parts {
+            contract: good_contract("0.1.0", "hw_confine = false\n"),
+            ..good()
+        },
+        &main,
+        Outcome::Fail,
+    );
+    add(
+        stage1::AUTHORITY.id,
+        Parts {
+            contract: good_contract("0.1.0", "hw_usb_class = \"08\"\n"),
             ..good()
         },
         &main,
@@ -306,6 +348,32 @@ fn failing() -> Vec<(&'static str, Vec<u8>, String, Outcome)> {
     truncated.truncate(truncated.len() - 10);
     v.push((stage1::CONTAINER.id, truncated, main, Outcome::Fail));
     v
+}
+
+/// What GodspeedOS opened to a contributor's driver on 2026-12-04 passes: a fixed device kind alone (with the DMA
+/// arena a fixed device may have), and a PCI class with a kind beside it, which the board chooses between. And
+/// `hw_confine = true`, the default said aloud, asks for nothing.
+#[test]
+fn a_device_kind_and_a_class_with_a_kind_pass() {
+    let kind_alone = good_contract("0.1.0", "hw_device = \"nic\"\nhw_dma = \"8KiB\"\n").replace(
+        "hw_pci_class = \"00ff00\"\nhw_pci_bar = 0\nhw_pci_irq = true\nhw_dma = \"8KiB\"\n",
+        "",
+    );
+    let class_and_kind = good_contract("0.1.0", "hw_device = \"nic\"\nhw_confine = true\n");
+    for (what, contract) in [("a kind alone", kind_alone), ("a class and a kind", class_and_kind)] {
+        let src = source(&format!("kind-{}", what.len()), GOOD_MAIN);
+        let results = run(&build(&Parts { contract, ..good() }), &src);
+        for r in &results {
+            assert_eq!(
+                r.outcome,
+                Outcome::Pass,
+                "{what}: {} {} - {}",
+                r.id,
+                r.outcome.word(),
+                r.detail
+            );
+        }
+    }
 }
 
 #[test]
