@@ -91,10 +91,12 @@ pub const SCHEMA: TestDef = TestDef {
 /// One device, with only the keys its bus allows.
 pub const DEVICE: TestDef = TestDef {
     id: "S1.device",
-    version: 1,
-    title: "one device, named by class",
-    criterion: "the contract names exactly one device - `hw_pci_class` or `hw_usb` - and a USB driver asks for no \
-                BAR, interrupt or DMA arena of its own (they are its host's)",
+    version: 2,
+    title: "one device, named by class or kind",
+    criterion: "the contract names one device - `hw_pci_class`, `hw_usb` or a fixed device kind `hw_device`, or a \
+                PCI class and a kind together (one device, on a bus on some boards and on the chip on others) - and asks \
+                for no key that device's bus does not have: a USB driver no BAR, interrupt or DMA arena (they are its \
+                host's), a device kind on its own no PCI BAR or PCI interrupt",
 };
 /// The DMA arena is within what a package is given.
 pub const DMA: TestDef = TestDef {
@@ -106,10 +108,11 @@ pub const DMA: TestDef = TestDef {
 /// It asks for no authority an installed package cannot be given.
 pub const AUTHORITY: TestDef = TestDef {
     id: "S1.authority",
-    version: 1,
+    version: 2,
     title: "no privilege requested",
-    criterion: "the contract's capabilities hold only `log_write`, `ipc_send`, `ipc_receive` and the device keys; \
-                any other request is one no installed package is given",
+    criterion: "the contract's capabilities hold only `log_write`, `ipc_send`, `ipc_receive` and the device keys, and \
+                do not ask to be left out of the IOMMU (`hw_confine = false`); any other request is one no installed \
+                package is given",
 };
 /// Its send peers are ones the supervisor can grant.
 pub const PEERS: TestDef = TestDef {
@@ -156,6 +159,9 @@ pub const DRIVER_KEYS: &[&str] = &[
     "hw_pci_irq",
     "hw_usb",
     "hw_dma",
+    // A fixed device kind: open to a contributor's driver since GodspeedOS 2026-12-04 (its `docs/driver-library.md`,
+    // "The contributor's door"), resolved by the kernel from what it knows of the board, never an address.
+    "hw_device",
 ];
 
 fn result(def: TestDef, outcome: Outcome, detail: impl Into<String>, evidence: Vec<String>) -> TestResult {
@@ -615,17 +621,66 @@ fn shown(caps: &toml::Table, key: &str) -> Option<String> {
 }
 
 fn device(caps: &toml::Table) -> TestResult {
-    let evidence: Vec<String> = ["hw_pci_class", "hw_pci_bar", "hw_pci_irq", "hw_dma", "hw_usb"]
-        .iter()
-        .filter_map(|k| shown(caps, k))
-        .collect();
+    let evidence: Vec<String> = [
+        "hw_pci_class",
+        "hw_pci_bar",
+        "hw_pci_irq",
+        "hw_dma",
+        "hw_usb",
+        "hw_device",
+    ]
+    .iter()
+    .filter_map(|k| shown(caps, k))
+    .collect();
     let pci = caps.contains_key("hw_pci_class");
     let usb = caps.contains_key("hw_usb");
+    let kind = caps.get("hw_device").map(|v| v.as_str().unwrap_or("?"));
+    if usb && (pci || kind.is_some()) {
+        return result(
+            DEVICE,
+            Outcome::Fail,
+            "the contract names a USB device and a PCI class or device kind: a USB device is reached through its host, \
+             and a driver drives one device",
+            evidence,
+        );
+    }
+    if let Some(k) = kind {
+        // Which kinds exist is the release's schema's to say (`S1.schema`); here, only what a kind may come with.
+        if pci {
+            // GodspeedOS gives the kind on a system-on-chip and the class elsewhere: one device, the board decides.
+            let class = caps.get("hw_pci_class").and_then(|v| v.as_str()).unwrap_or("?");
+            return result(
+                DEVICE,
+                Outcome::Pass,
+                format!("PCI class {class}, or the `{k}` kind on a system-on-chip"),
+                evidence,
+            );
+        }
+        let pci_only: Vec<&str> = ["hw_pci_bar", "hw_pci_irq"]
+            .into_iter()
+            .filter(|k| caps.contains_key(*k))
+            .collect();
+        return if pci_only.is_empty() {
+            result(DEVICE, Outcome::Pass, format!("the fixed device kind `{k}`"), evidence)
+        } else {
+            result(
+                DEVICE,
+                Outcome::Fail,
+                format!(
+                    "the device kind `{k}` asks for {}, which a PCI device has and a fixed device does not: the kernel \
+                     maps the kind's window and routes its interrupt where the board has one",
+                    pci_only.join(", ")
+                ),
+                evidence,
+            )
+        };
+    }
     match (pci, usb) {
         (false, false) => result(
             DEVICE,
             Outcome::Fail,
-            "the contract names no device: a driver names one, `hw_pci_class = \"00ff00\"` or `hw_usb = \"0403:6001\"`",
+            "the contract names no device: a driver names one, `hw_pci_class = \"00ff00\"`, `hw_usb = \"0403:6001\"` \
+             or `hw_device = \"nic\"`",
             evidence,
         ),
         (true, true) => result(
@@ -726,6 +781,18 @@ fn authority(caps: &toml::Table) -> TestResult {
         if DRIVER_KEYS.contains(&k.as_str()) {
             continue;
         }
+        // `hw_confine` is the one key whose FALSE is the request: to be left out of the IOMMU. True is the default.
+        if k == "hw_confine" {
+            evidence.push(format!("{k} = {v}"));
+            if v.as_bool() != Some(true) {
+                asked.push(
+                    "`hw_confine` (to be left out of the IOMMU, which only a built-in driver with a recorded reason may \
+                     be)"
+                    .to_string(),
+                );
+            }
+            continue;
+        }
         // A boolean set to false asks for nothing.
         if v.as_bool() == Some(false) {
             evidence.push(format!("{k} = false (asks for nothing)"));
@@ -735,8 +802,10 @@ fn authority(caps: &toml::Table) -> TestResult {
         let why = match k.as_str() {
             "handover" => "a driver cannot hand over: two drivers would program one device",
             "hw_mmio" | "hw_interrupt" | "hw_pio" => "a raw address or vector, which no spawn request can carry",
-            "hw_device" => "a fixed device kind, which only in-tree drivers are given",
             "spawn" => "a dead key",
+            "pci_cfg" => "reading every PCI device's configuration, which is the system's alone",
+            "console_push" => "typing into the shell's input, which is the system's USB hosts' alone",
+            "hw_usb_class" => "the USB disk the system keeps its files on, which is its storage driver's alone",
             _ => "a privilege, and an installed package is given none",
         };
         asked.push(format!("`{k}` ({why})"));

@@ -94,7 +94,7 @@ GDCS tests a driver only against what GodspeedOS publishes and versions:
 | Interface | What it is | Where it lives |
 |---|---|---|
 | The platform file | `godspeed-platform.toml`, published with each release: OS version, standard library version, toolchain and targets, entry symbol, contract schema | each `godspeed-os` release |
-| The contract schema | what a driver may request: one device by PCI class and BAR (`hw_pci_class`, `hw_pci_bar`), its interrupt (`hw_pci_irq`), a DMA arena by size (`hw_dma`, at most 2 MiB), or a USB device by vendor and product (`hw_usb`) | `contracts/schema/service.schema.json` |
+| The contract schema | what a driver may request: one device by PCI class and BAR (`hw_pci_class`, `hw_pci_bar`), its interrupt (`hw_pci_irq`), a DMA arena by size (`hw_dma`, at most 2 MiB), a USB device by vendor and product (`hw_usb`), or a fixed device by kind (`hw_device`, the kernel's own name for a block on the board, open to a contributor's driver since GodspeedOS 2026-12-04) - a PCI class and a kind may be named together, the kind given on a system-on-chip | `contracts/schema/service.schema.json` |
 | `gs::driver` | the driver library: `registers`, `arena`, `irq`, `wait`, `delay`, `bus` (a USB device through its host), `input`, `power`, `device` | `stdlib/rust/src/driver/` |
 | The package format | the signed `.gsp` file and manifest, one binary per architecture | `godspeed-cli`, `docs/package-format.md` |
 | The install grant | what the operator approves at `godspeed install`: the device, and DMA memory by a second question | `utilities/61_godspeed.md` |
@@ -122,8 +122,10 @@ The driver:
 
 - builds against the published platform file for its target release;
 - has a contract the schema accepts, naming one device and only the keys its kind allows (a USB driver asks
-  for no interrupt and no DMA of its own: they are its host's);
-- requests no DMA beyond 2 MiB, no privilege, and no send peer it cannot justify;
+  for no interrupt and no DMA of its own: they are its host's; a fixed device kind asks for no PCI BAR or PCI
+  interrupt);
+- requests no DMA beyond 2 MiB, no privilege, no exemption from the IOMMU (`hw_confine = false`), and no send
+  peer it cannot justify;
 - matches its signed manifest: contract and binaries by digest, a binary for each architecture it claims;
 - uses only supported IPC interfaces, within protocol limits and message sizes (4 KiB);
 - contains no `unsafe` of its own (`#![deny(unsafe_code)]`, as every GodspeedOS service does); hardware access
