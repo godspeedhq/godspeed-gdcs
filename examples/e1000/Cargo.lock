@@ -11,13 +11,21 @@ dependencies = [
 
 [[package]]
 name = "godspeed"
-version = "0.32.0"
-source = "git+https://github.com/godspeedhq/godspeed-os?tag=v0.32.0#7c0c9499f5af26ac8e22a7c0382c016cb23da146"
+version = "0.33.0"
+source = "git+https://github.com/godspeedhq/godspeed-os?tag=v0.33.0#12ae11731bb37884d59427fa915a7f0369c8cb9d"
 dependencies = [
  "godspeed-sdk",
 ]
 
 [[package]]
 name = "godspeed-sdk"
-version = "0.32.0"
-source = "git+https://github.com/godspeedhq/godspeed-os?tag=v0.32.0#7c0c9499f5af26ac8e22a7c0382c016cb23da146"
+version = "0.33.0"
+source = "git+https://github.com/godspeedhq/godspeed-os?tag=v0.33.0#12ae11731bb37884d59427fa915a7f0369c8cb9d"
+dependencies = [
+ "godspeed-supcmd",
+]
+
+[[package]]
+name = "godspeed-supcmd"
+version = "0.1.0"
+source = "git+https://github.com/godspeedhq/godspeed-os?tag=v0.33.0#12ae11731bb37884d59427fa915a7f0369c8cb9d"

@@ -140,9 +140,9 @@ from v0.32.0.
 ```
 gdcs check edu-driver-0.1.0.gsp --platform godspeed-platform.toml --source ./edu-driver
 gdcs run   edu-driver-0.1.0.gsp --platform godspeed-platform.toml --source ./edu-driver \
-           --image godspeed-os-v0.32.0-x86_64.img --out gdcs-run
+           --image godspeed-os-v0.33.0-x86_64.img --out gdcs-run
 gdcs run   ... --recovery        # the Recovery profile: also Stage 4 (MAX CARNAGE)
-gdcs run   ... --arch riscv64 --image godspeed-os-v0.32.0-riscv64-qemu-virt.elf   # on QEMU virt
+gdcs run   ... --arch riscv64 --image godspeed-os-v0.33.0-riscv64-qemu-virt.elf   # on QEMU virt
 ```
 
 - **`check`** is Stage 1 alone, on the file, with no machine. `--source` is the driver's project folder, for the
@@ -167,7 +167,7 @@ nothing is a probe, and says so.
 format = 1
 
 [target]
-os = "0.32.0"                 # the GodspeedOS release this driver is built and tested against
+os = "0.33.0"                 # the GodspeedOS release this driver is built and tested against
 
 [qemu]
 devices = ["edu"]
@@ -225,7 +225,7 @@ RESULT: CONFORMANT (offline + simulated)
 ```
 
 **Real drivers to try it on.** [`examples/`](examples) holds driver packages for devices QEMU emulates. Each is a
-reference for one shape of driver, and each is CONFORMANT (simulated) on v0.32.0, run in QEMU on x86-64, and all
+reference for one shape of driver, and each is CONFORMANT (simulated) on v0.33.0, run in QEMU on x86-64, and all
 but `xhci` on riscv64 too.
 
 Every example is also **built and checked for all four architectures GodspeedOS supports** (x86_64, aarch64,
@@ -245,6 +245,9 @@ builds against the published interfaces on every architecture.
 Running them found three gaps in the OS on this port, closed in v0.32.0: the network driver did not
 drive the e1000, no PCI interrupt reached a driver package (riscv64 had no PLIC driver; it has one now), and the
 machine never said whether it could confine DMA. That is what GDCS is for.
+
+On the v0.33.0 release kernel (2026-12-21) the same three, run with the Basic profile, are again CONFORMANT:
+`e1000` and `hda` 28/29 (`S2.dma` not enforceable), `usb-serial` 29/29. The Recovery profile was not re-run.
 
 Arm (the Raspberry Pis) has no network in QEMU on either port, so the examples are built and checked there but not
 run.
