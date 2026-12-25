@@ -282,6 +282,39 @@ fn failing() -> Vec<(&'static str, Vec<u8>, String, Outcome)> {
         &main,
         Outcome::Fail,
     );
+    // A chip named without the class it narrows.
+    add(
+        stage1::DEVICE.id,
+        Parts {
+            contract: good_contract("0.1.0", "hw_pci_id = \"10ec:8139\"\n").replace("hw_pci_class = \"00ff00\"\n", ""),
+            ..good()
+        },
+        &main,
+        Outcome::Fail,
+    );
+    // A chip named beside a device kind, which has no PCI ID.
+    add(
+        stage1::DEVICE.id,
+        Parts {
+            contract: good_contract("0.1.0", "hw_pci_id = \"10ec:8139\"\nhw_device = \"nic\"\n"),
+            ..good()
+        },
+        &main,
+        Outcome::Fail,
+    );
+    // A chip named beside a USB device.
+    add(
+        stage1::DEVICE.id,
+        Parts {
+            contract: good_contract("0.1.0", "hw_pci_id = \"10ec:8139\"\nhw_usb = \"0403:6001\"\n").replace(
+                "hw_pci_class = \"00ff00\"\nhw_pci_bar = 0\nhw_pci_irq = true\nhw_dma = \"8KiB\"\n",
+                "",
+            ),
+            ..good()
+        },
+        &main,
+        Outcome::Fail,
+    );
     add(
         stage1::DMA.id,
         Parts {
@@ -374,6 +407,20 @@ fn a_device_kind_and_a_class_with_a_kind_pass() {
             );
         }
     }
+}
+
+/// A driver written for one chip names it beside the class (GodspeedOS 2026-12-24): every test passes, and the report
+/// says which chip.
+#[test]
+fn a_class_narrowed_to_one_chip_passes() {
+    let contract = good_contract("0.1.0", "hw_pci_id = \"10ec:8139\"\n");
+    let src = source("chip", GOOD_MAIN);
+    let results = run(&build(&Parts { contract, ..good() }), &src);
+    for r in &results {
+        assert_eq!(r.outcome, Outcome::Pass, "{} {} - {}", r.id, r.outcome.word(), r.detail);
+    }
+    let device = results.iter().find(|r| r.id == stage1::DEVICE.id).unwrap();
+    assert!(device.detail.contains("10ec:8139"), "{}", device.detail);
 }
 
 #[test]

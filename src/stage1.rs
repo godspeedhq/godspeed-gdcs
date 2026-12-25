@@ -91,11 +91,11 @@ pub const SCHEMA: TestDef = TestDef {
 /// One device, with only the keys its bus allows.
 pub const DEVICE: TestDef = TestDef {
     id: "S1.device",
-    version: 2,
+    version: 3,
     title: "one device, named by class or kind",
     criterion: "the contract names one device - `hw_pci_class`, `hw_usb` or a fixed device kind `hw_device`, or a \
-                PCI class and a kind together (one device, on a bus on some boards and on the chip on others) - and asks \
-                for no key that device's bus does not have: a USB driver no BAR, interrupt or DMA arena (they are its \
+                PCI class and a kind together (one device, on a bus on some boards and on the chip on others) - narrows \
+                a PCI class to one chip (`hw_pci_id`) only beside that class and with no kind, and asks for no key that device's bus does not have: a USB driver no BAR, interrupt or DMA arena (they are its \
                 host's), a device kind on its own no PCI BAR or PCI interrupt",
 };
 /// The DMA arena is within what a package is given.
@@ -155,6 +155,8 @@ pub const DRIVER_KEYS: &[&str] = &[
     "ipc_send",
     "ipc_receive",
     "hw_pci_class",
+    // Which chip of the class, by vendor and device (GodspeedOS `backlog/fixed/127`, 2026-12-24).
+    "hw_pci_id",
     "hw_pci_bar",
     "hw_pci_irq",
     "hw_usb",
@@ -623,6 +625,7 @@ fn shown(caps: &toml::Table, key: &str) -> Option<String> {
 fn device(caps: &toml::Table) -> TestResult {
     let evidence: Vec<String> = [
         "hw_pci_class",
+        "hw_pci_id",
         "hw_pci_bar",
         "hw_pci_irq",
         "hw_dma",
@@ -643,6 +646,20 @@ fn device(caps: &toml::Table) -> TestResult {
              and a driver drives one device",
             evidence,
         );
+    }
+    if caps.contains_key("hw_pci_id") {
+        // The ID says WHICH device of a class. The class is what the kernel checks the device against, so it is never
+        // left out; and a kind may be given on a system-on-chip, where a device has no PCI ID to match.
+        let wrong = if kind.is_some() {
+            Some("names a chip by `hw_pci_id` beside a device kind, and a device on the board has no PCI ID")
+        } else if !pci {
+            Some("names a chip by `hw_pci_id` without the `hw_pci_class` it narrows: name both")
+        } else {
+            None
+        };
+        if let Some(why) = wrong {
+            return result(DEVICE, Outcome::Fail, format!("the contract {why}"), evidence);
+        }
     }
     if let Some(k) = kind {
         // Which kinds exist is the release's schema's to say (`S1.schema`); here, only what a kind may come with.
@@ -691,7 +708,11 @@ fn device(caps: &toml::Table) -> TestResult {
         ),
         (true, false) => {
             let class = caps.get("hw_pci_class").and_then(|v| v.as_str()).unwrap_or("?");
-            result(DEVICE, Outcome::Pass, format!("PCI class {class}"), evidence)
+            let detail = match caps.get("hw_pci_id") {
+                Some(id) => format!("PCI class {class}, only the chip {}", id.as_str().unwrap_or("?")),
+                None => format!("PCI class {class}"),
+            };
+            result(DEVICE, Outcome::Pass, detail, evidence)
         }
         (false, true) => {
             let host_owned: Vec<&str> = ["hw_pci_bar", "hw_pci_irq", "hw_dma"]
