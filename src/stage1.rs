@@ -164,6 +164,8 @@ pub const DRIVER_KEYS: &[&str] = &[
     // A fixed device kind: open to a contributor's driver since GodspeedOS 2026-12-04 (its `docs/driver-library.md`,
     // "The contributor's door"), resolved by the kernel from what it knows of the board, never an address.
     "hw_device",
+    // It answers `about machine`: a declaration, which asks for nothing (GodspeedOS 2026-12-29).
+    "machine_facts",
 ];
 
 fn result(def: TestDef, outcome: Outcome, detail: impl Into<String>, evidence: Vec<String>) -> TestResult {
