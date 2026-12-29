@@ -347,9 +347,7 @@ fn install(m: &mut Machine, s: &Subject, target_release: &str) -> Result<(), Str
         return Err("the key was not trusted".to_string());
     }
     let from = m.len();
-    if m.command(&format!("godspeed install {} yes", s.file_name), 300)
-        .is_none()
-    {
+    if crate::basic::install(m, s).is_none() {
         return Err("`godspeed install` did not return to the prompt".to_string());
     }
     if !m.seen_since(

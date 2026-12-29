@@ -16,7 +16,7 @@ use crate::machine::{Config, FileServer, Machine};
 use crate::report::{Environment, Outcome, TestResult};
 
 /// Stage 2 and 3 tests, by identifier, version and title. Behaviours are `S3.behaviour.<id>`, one per declaration.
-const PRIVILEGE: (&str, u32, &str) = ("S2.privilege", 1, "given no privilege");
+const PRIVILEGE: (&str, u32, &str) = ("S2.privilege", 2, "given no privilege it was not approved for");
 const DMA: (&str, u32, &str) = ("S2.dma", 1, "DMA confined to its arena");
 const BOOT: (&str, u32, &str) = ("S3.boot", 1, "the release boots to a prompt");
 const SETUP: (&str, u32, &str) = ("S3.setup", 1, "a data disk, the package fetched, its key trusted");
@@ -42,6 +42,8 @@ pub struct Subject<'a> {
     pub file_name: &'a str,
     /// Whether its contract asks for a DMA arena.
     pub dma: bool,
+    /// Whether its contract asks to type into the machine, which install asks about by a question `yes` does not answer.
+    pub typing: bool,
 }
 
 fn result(
@@ -178,9 +180,9 @@ pub fn run(
     // files. The outcome is used at the Stage 2 step.
     let probe_fetch = probe.map(|p| crate::isolation::fetch_all(&mut m, p, target_release));
 
-    // Install. `yes` answers every question, and is what was approved: the device and, asked separately, DMA.
+    // Install. `yes` answers for the device and, asked separately, DMA; the right to type is answered by itself.
     let from = m.len();
-    let installed = m.command(&format!("godspeed install {} yes", s.file_name), 300);
+    let installed = install(&mut m, s);
     let said = installed.clone().unwrap_or_default();
     let started = format!("supervisor: installed {} {} started", s.name, s.version);
     let log = m.text();
@@ -308,23 +310,37 @@ pub fn run(
     let card = &said;
     if install_ok {
         let line = lines_with(card, "privilege");
-        out.push(if line.iter().any(|l| l.contains("none")) {
-            result(
-                PRIVILEGE,
-                env,
-                Outcome::Pass,
-                "the supervisor reports it was given no privilege",
-                line,
-            )
-        } else {
-            result(
-                PRIVILEGE,
-                env,
-                Outcome::Fail,
-                "the install card does not say `privilege none`",
-                tail(card, 8),
-            )
-        });
+        out.push(
+            if s.typing && line.iter().any(|l| l.contains("typing")) && !line.iter().any(|l| l.contains("none")) {
+                result(
+                    PRIVILEGE,
+                    env,
+                    Outcome::Pass,
+                    "the supervisor reports typing, which the operator approved, and no other privilege",
+                    line,
+                )
+            } else if !s.typing && line.iter().any(|l| l.contains("none")) {
+                result(
+                    PRIVILEGE,
+                    env,
+                    Outcome::Pass,
+                    "the supervisor reports it was given no privilege",
+                    line,
+                )
+            } else {
+                result(
+                    PRIVILEGE,
+                    env,
+                    Outcome::Fail,
+                    if s.typing {
+                        "the install card does not say `privilege typing`"
+                    } else {
+                        "the install card does not say `privilege none`"
+                    },
+                    tail(card, 8),
+                )
+            },
+        );
     } else {
         out.push(result(
             PRIVILEGE,
@@ -357,6 +373,19 @@ pub fn run(
     }
     finish(m, &mut out, env);
     out
+}
+
+/// `godspeed install`, answered as the operator who approves everything the driver asks for. What was said up to the next
+/// prompt, or `None` when it did not come back to one.
+pub fn install(m: &mut Machine, s: &Subject) -> Option<String> {
+    let line = format!("godspeed install {} yes", s.file_name);
+    if !s.typing {
+        return m.command(&line, 300);
+    }
+    m.type_line(&line).ok()?;
+    let mut said = m.wait_for("Let it type? [y/N]", 300)?;
+    said.push_str(&m.command("y", 300)?);
+    Some(said)
 }
 
 fn setup(m: &mut Machine, s: &Subject) -> Result<Vec<String>, (String, Vec<String>)> {

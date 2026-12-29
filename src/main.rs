@@ -223,7 +223,7 @@ fn main() -> ExitCode {
                             results.extend(gdcs::carnage::not_run(&env, &why));
                         }
                     }
-                    Ok((key, dma)) => {
+                    Ok((key, dma, typing)) => {
                         let s = gdcs::basic::Subject {
                             name: &subject.name,
                             version: subject.version.as_deref().unwrap_or(""),
@@ -231,6 +231,7 @@ fn main() -> ExitCode {
                             file: &file,
                             file_name: &name,
                             dma,
+                            typing,
                         };
                         let cfg = gdcs::machine::Config {
                             qemu: qemu.clone(),
@@ -362,7 +363,7 @@ fn target(p: &gdcs::platform::Platform) -> Target {
 
 /// What the machine run needs from a package Stage 1 passed: the key that signed it, and whether it asks for DMA.
 /// An error is why the run cannot go ahead.
-fn basic_subject(file: &[u8], arch: &str) -> Result<(String, bool), String> {
+fn basic_subject(file: &[u8], arch: &str) -> Result<(String, bool, bool), String> {
     let pkg = gdcs::package::read(file)?;
     let sig = pkg
         .own(godspeed_package::SIGNATURE_FILE)
@@ -387,7 +388,12 @@ fn basic_subject(file: &[u8], arch: &str) -> Result<(String, bool), String> {
         .and_then(|t| t.parse().ok())
         .unwrap_or_default();
     let dma = contract.get("capabilities").and_then(|c| c.get("hw_dma")).is_some();
-    Ok((key, dma))
+    let typing = contract
+        .get("capabilities")
+        .and_then(|c| c.get("console_push"))
+        .and_then(|v| v.as_bool())
+        == Some(true);
+    Ok((key, dma, typing))
 }
 
 fn exit(report: &Report) -> ExitCode {

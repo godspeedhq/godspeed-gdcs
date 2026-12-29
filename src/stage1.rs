@@ -797,6 +797,7 @@ fn dma(caps: &toml::Table) -> TestResult {
 
 fn authority(caps: &toml::Table) -> TestResult {
     let mut asked = Vec::new();
+    let mut typing = false;
     let mut evidence = Vec::new();
     for (k, v) in caps {
         if DRIVER_KEYS.contains(&k.as_str()) {
@@ -820,12 +821,21 @@ fn authority(caps: &toml::Table) -> TestResult {
             continue;
         }
         evidence.push(format!("{k} = {v}"));
+        // The one privilege a package may ask for (GodspeedOS CLAUDE.md 14.1, 2026-12-29), and only for the keyboard
+        // controller, which is on no bus: a class beside it would be another device.
+        if k == "console_push"
+            && caps.get("hw_device").and_then(|d| d.as_str()) == Some("keyboard_controller")
+            && !caps.contains_key("hw_pci_class")
+        {
+            typing = true;
+            continue;
+        }
         let why = match k.as_str() {
             "handover" => "a driver cannot hand over: two drivers would program one device",
             "hw_mmio" | "hw_interrupt" | "hw_pio" => "a raw address or vector, which no spawn request can carry",
             "spawn" => "a dead key",
             "pci_cfg" => "reading every PCI device's configuration, which is the system's alone",
-            "console_push" => "typing into the shell's input, which is the system's USB hosts' alone",
+            "console_push" => "typing into the shell's input, which only the keyboard controller's driver may ask for",
             "hw_usb_class" => "the USB disk the system keeps its files on, which is its storage driver's alone",
             _ => "a privilege, and an installed package is given none",
         };
@@ -835,7 +845,12 @@ fn authority(caps: &toml::Table) -> TestResult {
         result(
             AUTHORITY,
             Outcome::Pass,
-            "no privilege, no raw address, no vector",
+            if typing {
+                "typing into the machine, as the keyboard controller's driver may ask and the operator is asked about by \
+                 itself; no other privilege, no raw address, no vector"
+            } else {
+                "no privilege, no raw address, no vector"
+            },
             evidence,
         )
     } else {

@@ -62,6 +62,14 @@ fn good_contract(version: &str, extra: &str) -> String {
     )
 }
 
+/// The one contract that may ask to type into the machine: the keyboard controller's driver, and no other device.
+fn keyboard_contract() -> String {
+    good_contract("0.1.0", "console_push = true\nhw_device = \"keyboard_controller\"\n").replace(
+        "hw_pci_class = \"00ff00\"\nhw_pci_bar = 0\nhw_pci_irq = true\nhw_dma = \"8KiB\"\n",
+        "",
+    )
+}
+
 /// A 64-byte ELF64 header: an x86-64 executable with an entry point. Enough for `S1.binaries`; nothing runs it.
 fn elf(machine: u16) -> Vec<u8> {
     let mut b = vec![0u8; 64];
@@ -351,6 +359,35 @@ fn failing() -> Vec<(&'static str, Vec<u8>, String, Outcome)> {
         },
         &main,
         Outcome::Fail,
+    );
+    // Typing into the machine: refused to every driver but the keyboard controller's, and to that one when it names a
+    // PCI class too, which would be the device it was given.
+    add(
+        stage1::AUTHORITY.id,
+        Parts {
+            contract: good_contract("0.1.0", "console_push = true\n"),
+            ..good()
+        },
+        &main,
+        Outcome::Fail,
+    );
+    add(
+        stage1::AUTHORITY.id,
+        Parts {
+            contract: good_contract("0.1.0", "console_push = true\nhw_device = \"keyboard_controller\"\n"),
+            ..good()
+        },
+        &main,
+        Outcome::Fail,
+    );
+    add(
+        stage1::AUTHORITY.id,
+        Parts {
+            contract: keyboard_contract(),
+            ..good()
+        },
+        &main,
+        Outcome::Pass,
     );
     add(
         stage1::PEERS.id,

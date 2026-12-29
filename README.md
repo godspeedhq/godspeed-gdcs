@@ -193,7 +193,7 @@ S3.setup                             PASS       a data disk, the package fetched
 S3.install                           PASS       installed and started by the supervisor
 S3.behaviour.identity-factorial-dma  PASS       declared behaviour
 S3.running                           PASS       still running after its behaviour
-S2.privilege                         PASS       given no privilege
+S2.privilege                         PASS       given no privilege it was not approved for
 S2.dma                               NOT ENFORCEABLE ON THIS MACHINE  DMA confined to its arena
 S2.forged-cap                        PASS       a fabricated capability is refused
 S2.kernel-pointer                    PASS       a kernel-space pointer to a syscall is refused

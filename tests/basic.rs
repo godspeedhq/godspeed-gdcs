@@ -29,6 +29,7 @@ fn subject<'a>(file: &'a [u8], key: &'a str, dma: bool) -> Subject<'a> {
         file,
         file_name: "edu-driver-0.1.0.gsp",
         dma,
+        typing: false,
     }
 }
 
