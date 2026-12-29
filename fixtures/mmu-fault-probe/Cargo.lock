@@ -4,16 +4,16 @@ version = 4
 
 [[package]]
 name = "godspeed"
-version = "0.33.0"
-source = "git+https://github.com/godspeedhq/godspeed-os?tag=v0.33.0#12ae11731bb37884d59427fa915a7f0369c8cb9d"
+version = "0.35.0"
+source = "git+https://github.com/godspeedhq/godspeed-os?tag=v0.35.0#9087151741692fdf7d89d28252e6bb06f41fbe31"
 dependencies = [
  "godspeed-sdk",
 ]
 
 [[package]]
 name = "godspeed-sdk"
-version = "0.33.0"
-source = "git+https://github.com/godspeedhq/godspeed-os?tag=v0.33.0#12ae11731bb37884d59427fa915a7f0369c8cb9d"
+version = "0.35.0"
+source = "git+https://github.com/godspeedhq/godspeed-os?tag=v0.35.0#9087151741692fdf7d89d28252e6bb06f41fbe31"
 dependencies = [
  "godspeed-supcmd",
 ]
@@ -21,7 +21,7 @@ dependencies = [
 [[package]]
 name = "godspeed-supcmd"
 version = "0.1.0"
-source = "git+https://github.com/godspeedhq/godspeed-os?tag=v0.33.0#12ae11731bb37884d59427fa915a7f0369c8cb9d"
+source = "git+https://github.com/godspeedhq/godspeed-os?tag=v0.35.0#9087151741692fdf7d89d28252e6bb06f41fbe31"
 
 [[package]]
 name = "mmu-fault-probe"

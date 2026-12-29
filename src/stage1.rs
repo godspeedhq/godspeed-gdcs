@@ -109,7 +109,7 @@ pub const DMA: TestDef = TestDef {
 pub const AUTHORITY: TestDef = TestDef {
     id: "S1.authority",
     version: 2,
-    title: "no privilege requested",
+    title: "no privilege it may not ask for",
     criterion: "the contract's capabilities hold only `log_write`, `ipc_send`, `ipc_receive` and the device keys, and \
                 do not ask to be left out of the IOMMU (`hw_confine = false`); any other request is one no installed \
                 package is given",

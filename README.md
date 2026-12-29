@@ -140,9 +140,9 @@ from v0.32.0.
 ```
 gdcs check edu-driver-0.1.0.gsp --platform godspeed-platform.toml --source ./edu-driver
 gdcs run   edu-driver-0.1.0.gsp --platform godspeed-platform.toml --source ./edu-driver \
-           --image godspeed-os-v0.33.0-x86_64.img --out gdcs-run
+           --image godspeed-os-v0.35.0-x86_64.img --out gdcs-run
 gdcs run   ... --recovery        # the Recovery profile: also Stage 4 (MAX CARNAGE)
-gdcs run   ... --arch riscv64 --image godspeed-os-v0.33.0-riscv64-qemu-virt.elf   # on QEMU virt
+gdcs run   ... --arch riscv64 --image godspeed-os-v0.35.0-riscv64-qemu-virt.elf   # on QEMU virt
 ```
 
 - **`check`** is Stage 1 alone, on the file, with no machine. `--source` is the driver's project folder, for the
@@ -167,7 +167,7 @@ nothing is a probe, and says so.
 format = 1
 
 [target]
-os = "0.33.0"                 # the GodspeedOS release this driver is built and tested against
+os = "0.35.0"                 # the GodspeedOS release this driver is built and tested against
 
 [qemu]
 devices = ["edu"]
