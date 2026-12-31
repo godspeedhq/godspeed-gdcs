@@ -300,6 +300,16 @@ fn failing() -> Vec<(&'static str, Vec<u8>, String, Outcome)> {
         &main,
         Outcome::Fail,
     );
+    // One chip twice, in two spellings.
+    add(
+        stage1::DEVICE.id,
+        Parts {
+            contract: good_contract("0.1.0", "hw_pci_id = [\"10ec:8139\", \"10EC:8139\"]\n"),
+            ..good()
+        },
+        &main,
+        Outcome::Fail,
+    );
     // A chip named beside a device kind, which has no PCI ID.
     add(
         stage1::DEVICE.id,
@@ -458,6 +468,18 @@ fn a_class_narrowed_to_one_chip_passes() {
     }
     let device = results.iter().find(|r| r.id == stage1::DEVICE.id).unwrap();
     assert!(device.detail.contains("10ec:8139"), "{}", device.detail);
+}
+
+/// One driver for several chips (GodspeedOS 2026-12-31): the report names each.
+#[test]
+fn a_driver_of_several_chips_names_each() {
+    let contract = good_contract("0.1.0", "hw_pci_id = [\"10ec:8139\", \"10ec:8138\"]\n");
+    let results = run(&build(&Parts { contract, ..good() }), &source("chips", GOOD_MAIN));
+    for r in &results {
+        assert_eq!(r.outcome, Outcome::Pass, "{} {} - {}", r.id, r.outcome.word(), r.detail);
+    }
+    let device = results.iter().find(|r| r.id == stage1::DEVICE.id).unwrap();
+    assert!(device.detail.contains("10ec:8139 or 10ec:8138"), "{}", device.detail);
 }
 
 #[test]

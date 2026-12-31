@@ -91,11 +91,11 @@ pub const SCHEMA: TestDef = TestDef {
 /// One device, with only the keys its bus allows.
 pub const DEVICE: TestDef = TestDef {
     id: "S1.device",
-    version: 3,
+    version: 4,
     title: "one device, named by class or kind",
     criterion: "the contract names one device - `hw_pci_class`, `hw_usb` or a fixed device kind `hw_device`, or a \
                 PCI class and a kind together (one device, on a bus on some boards and on the chip on others) - narrows \
-                a PCI class to one chip (`hw_pci_id`) only beside that class and with no kind, and asks for no key that device's bus does not have: a USB driver no BAR, interrupt or DMA arena (they are its \
+                a PCI class to one chip or a list of them (`hw_pci_id`) only beside that class and with no kind, and asks for no key that device's bus does not have: a USB driver no BAR, interrupt or DMA arena (they are its \
                 host's), a device kind on its own no PCI BAR or PCI interrupt",
 };
 /// The DMA arena is within what a package is given.
@@ -626,6 +626,13 @@ fn shown(caps: &toml::Table, key: &str) -> Option<String> {
     caps.get(key).map(|v| format!("{key} = {v}"))
 }
 
+/// A device's ID, or each of a list of them, in small letters.
+fn ids(v: &toml::Value) -> Vec<String> {
+    let one = |v: &toml::Value| v.as_str().unwrap_or("?").to_lowercase();
+    v.as_array()
+        .map_or_else(|| vec![one(v)], |a| a.iter().map(one).collect())
+}
+
 fn device(caps: &toml::Table) -> TestResult {
     let evidence: Vec<String> = [
         "hw_pci_class",
@@ -650,6 +657,23 @@ fn device(caps: &toml::Table) -> TestResult {
              and a driver drives one device",
             evidence,
         );
+    }
+    // One ID or a list, and none of them twice: the schema compares letter for letter, and `10EC` is `10ec`.
+    for key in ["hw_pci_id", "hw_usb"] {
+        let named = caps.get(key).map(ids).unwrap_or_default();
+        if let Some(id) = named
+            .iter()
+            .enumerate()
+            .find(|(i, id)| named[..*i].contains(id))
+            .map(|(_, id)| id)
+        {
+            return result(
+                DEVICE,
+                Outcome::Fail,
+                format!("the contract names {id} twice in `{key}`"),
+                evidence,
+            );
+        }
     }
     if caps.contains_key("hw_pci_id") {
         // The ID says WHICH device of a class. The class is what the kernel checks the device against, so it is never
@@ -713,7 +737,7 @@ fn device(caps: &toml::Table) -> TestResult {
         (true, false) => {
             let class = caps.get("hw_pci_class").and_then(|v| v.as_str()).unwrap_or("?");
             let detail = match caps.get("hw_pci_id") {
-                Some(id) => format!("PCI class {class}, only the chip {}", id.as_str().unwrap_or("?")),
+                Some(id) => format!("PCI class {class}, only the chip {}", ids(id).join(" or ")),
                 None => format!("PCI class {class}"),
             };
             result(DEVICE, Outcome::Pass, detail, evidence)
@@ -724,7 +748,7 @@ fn device(caps: &toml::Table) -> TestResult {
                 .filter(|k| caps.contains_key(*k))
                 .collect();
             if host_owned.is_empty() {
-                let id = caps.get("hw_usb").and_then(|v| v.as_str()).unwrap_or("?");
+                let id = caps.get("hw_usb").map_or("?".into(), |v| ids(v).join(" or "));
                 result(
                     DEVICE,
                     Outcome::Pass,
