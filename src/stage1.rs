@@ -168,6 +168,8 @@ pub const DRIVER_KEYS: &[&str] = &[
     "machine_facts",
     // It answers for a network card: a declaration too (GodspeedOS backlog 190).
     "net_frames",
+    // It keeps settings in one file of its own, and is given no other (GodspeedOS backlog 254).
+    "settings",
 ];
 
 fn result(def: TestDef, outcome: Outcome, detail: impl Into<String>, evidence: Vec<String>) -> TestResult {
