@@ -168,6 +168,8 @@ pub const DRIVER_KEYS: &[&str] = &[
     "hw_device",
     // It answers `about machine`: a declaration, which asks for nothing (GodspeedOS 2026-12-29).
     "machine_facts",
+    // It answers one of the shell's commands for a device, `display` and the like: a declaration (GodspeedOS backlog 309).
+    "answers",
     // It answers for a network card: a declaration too (GodspeedOS backlog 190).
     "net_frames",
     // It keeps settings in one file of its own, and is given no other (GodspeedOS backlog 254).
