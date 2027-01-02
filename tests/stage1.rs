@@ -362,7 +362,7 @@ fn failing() -> Vec<(&'static str, Vec<u8>, String, Outcome)> {
         Outcome::Fail,
     );
     add(
-        stage1::AUTHORITY.id,
+        stage1::DEVICE.id,
         Parts {
             contract: good_contract("0.1.0", "hw_usb_class = \"08\"\n"),
             ..good()

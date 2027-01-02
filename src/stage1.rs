@@ -91,9 +91,9 @@ pub const SCHEMA: TestDef = TestDef {
 /// One device, with only the keys its bus allows.
 pub const DEVICE: TestDef = TestDef {
     id: "S1.device",
-    version: 4,
+    version: 5,
     title: "one device, named by class or kind",
-    criterion: "the contract names one device - `hw_pci_class`, `hw_usb` or a fixed device kind `hw_device`, or a \
+    criterion: "the contract names one device - `hw_pci_class`, `hw_usb` (or any stick, `hw_usb_class`, not both) or a fixed device kind `hw_device`, or a \
                 PCI class and a kind together (one device, on a bus on some boards and on the chip on others) - narrows \
                 a PCI class to one chip or a list of them (`hw_pci_id`) only beside that class and with no kind, and asks for no key that device's bus does not have: a USB driver no BAR, interrupt or DMA arena (they are its \
                 host's), a device kind on its own no PCI BAR or PCI interrupt",
@@ -160,6 +160,8 @@ pub const DRIVER_KEYS: &[&str] = &[
     "hw_pci_bar",
     "hw_pci_irq",
     "hw_usb",
+    // Any USB stick or disk, in place of a model (GodspeedOS 2027-01-02).
+    "hw_usb_class",
     "hw_dma",
     // A fixed device kind: open to a contributor's driver since GodspeedOS 2026-12-04 (its `docs/driver-library.md`,
     // "The contributor's door"), resolved by the kernel from what it knows of the board, never an address.
@@ -643,13 +645,22 @@ fn device(caps: &toml::Table) -> TestResult {
         "hw_pci_irq",
         "hw_dma",
         "hw_usb",
+        "hw_usb_class",
         "hw_device",
     ]
     .iter()
     .filter_map(|k| shown(caps, k))
     .collect();
     let pci = caps.contains_key("hw_pci_class");
-    let usb = caps.contains_key("hw_usb");
+    if caps.contains_key("hw_usb") && caps.contains_key("hw_usb_class") {
+        return result(
+            DEVICE,
+            Outcome::Fail,
+            "the contract names a USB device by model and by class: name the models it drives, or any stick or disk",
+            evidence,
+        );
+    }
+    let usb = caps.contains_key("hw_usb") || caps.contains_key("hw_usb_class");
     let kind = caps.get("hw_device").map(|v| v.as_str().unwrap_or("?"));
     if usb && (pci || kind.is_some()) {
         return result(
@@ -750,7 +761,9 @@ fn device(caps: &toml::Table) -> TestResult {
                 .filter(|k| caps.contains_key(*k))
                 .collect();
             if host_owned.is_empty() {
-                let id = caps.get("hw_usb").map_or("?".into(), |v| ids(v).join(" or "));
+                let id = caps
+                    .get("hw_usb")
+                    .map_or("any stick or disk".into(), |v| ids(v).join(" or "));
                 result(
                     DEVICE,
                     Outcome::Pass,
@@ -866,7 +879,6 @@ fn authority(caps: &toml::Table) -> TestResult {
             "spawn" => "a dead key",
             "pci_cfg" => "reading every PCI device's configuration, which is the system's alone",
             "console_push" => "typing into the shell's input, which only the keyboard controller's driver may ask for",
-            "hw_usb_class" => "the USB disk the system keeps its files on, which is its storage driver's alone",
             _ => "a privilege, and an installed package is given none",
         };
         asked.push(format!("`{k}` ({why})"));
